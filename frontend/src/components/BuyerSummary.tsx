@@ -1,7 +1,12 @@
 import { BuyerSummary as Summary, VehicleImage } from "../api";
 import { ActionText } from "./ActionText";
 
-export function BuyerSummaryCard(props: { summary: Summary; image?: VehicleImage | null }) {
+export function BuyerSummaryCard(props: {
+  summary: Summary;
+  image?: VehicleImage | null;
+  onAskLlm?: () => void;
+  askLlmNudge?: boolean;
+}) {
   const s = props.summary;
   const mag = s.magazine;
   return (
@@ -42,17 +47,43 @@ export function BuyerSummaryCard(props: { summary: Summary; image?: VehicleImage
               </span>
             )}
           </div>
+          {props.onAskLlm && (
+            <div className="row" style={{ marginTop: 12 }}>
+              <button
+                className={`primary llm-cta ${props.askLlmNudge ? "nudge-blink" : ""}`}
+                type="button"
+                onClick={props.onAskLlm}
+              >
+                שאלו את ה-LLM על הרכב הזה
+              </button>
+            </div>
+          )}
         </div>
       </div>
       {(s.price_story || s.insurance_story) && (
         <div className="found-missing money-box">
           {s.price_story && (
             <div>
-              <h4>מחיר — לוי יצחק לא, אבל כן מצאנו</h4>
+              <h4>{s.price_title || "מחירון לוי יצחק — אי אפשר לשלוף אוטומטית"}</h4>
               <p className="buyer-blurb">
                 <ActionText text={s.price_story} />
               </p>
               <div className="row">
+                {s.levi_site_url && (
+                  <a className="ghost" href={s.levi_site_url} target="_blank" rel="noreferrer" style={{ textDecoration: "none" }}>
+                    לוי יצחק — אתר
+                  </a>
+                )}
+                {s.levi_play_url && (
+                  <a className="ghost" href={s.levi_play_url} target="_blank" rel="noreferrer" style={{ textDecoration: "none" }}>
+                    Google Play
+                  </a>
+                )}
+                {s.levi_ios_url && (
+                  <a className="ghost" href={s.levi_ios_url} target="_blank" rel="noreferrer" style={{ textDecoration: "none" }}>
+                    App Store / מק
+                  </a>
+                )}
                 {s.mot_price_url && (
                   <a className="ghost" href={s.mot_price_url} target="_blank" rel="noreferrer" style={{ textDecoration: "none" }}>
                     מחירון העם

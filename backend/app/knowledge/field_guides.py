@@ -105,8 +105,8 @@ GUIDES: dict[str, FieldGuide] = {
     ),
     "levy": _g(
         "מחיר שוק — לא לוי יצחק",
-        "לוי יצחק הוא מוצר קנייני בלי API. רשות הדואר לא מפרסמת מחירון רכב. יד2 אין API (רק חיפוש). מה שכן ציבורי: מחירון יבואן ב־data.gov.il (מחיר כחדש), מחירון העם של משרד התחבורה (עסקאות מדווחות), ושיערוך פחת גס שלנו.",
-        [("מחירון העם", "https://carlistprice.mot.gov.il/"), ("לוי יצחק", LEVY), ("יד2", YAD2), ("מחירון יבואן", "https://data.gov.il/dataset/mehir_yevuan")],
+        "לוי יצחק הוא מוצר קנייני בלי API ובלי טבלה ציבורית. האפליקציה רשמית באנדרואיד, אייפון, ובמק עם שבב Apple — לא בדפדפן ולא ב־VM אצלנו. פתחו, בדקו, והדביקו. חלופות: מחירון יבואן ב־data.gov.il (מחיר כחדש) ומחירון העם.",
+        [("לוי יצחק — אתר", LEVY), ("Google Play", "https://play.google.com/store/apps/details?id=com.levinew.app"), ("App Store / מק", "https://apps.apple.com/il/app/id1478184705"), ("מחירון העם", "https://carlistprice.mot.gov.il/"), ("יד2", YAD2)],
     ),
     "license_fee": _g(
         "אגרת רישוי",

@@ -6,6 +6,7 @@ import { ErrorCard } from "./ErrorCard";
 export function SettingsPanel(props: {
   settings: LlmSettings;
   onChange: (s: LlmSettings) => void;
+  onGoChat?: () => void;
 }) {
   const [providers, setProviders] = useState<Record<string, { label: string; default_model: string }>>({});
   const [error, setError] = useState<AppError | null>(null);
@@ -76,6 +77,11 @@ export function SettingsPanel(props: {
           placeholder="http://127.0.0.1:11434/v1"
         />
       </label>
+      {props.onGoChat && (s.provider === "ollama" || s.api_key) && (
+        <button className="primary" type="button" onClick={props.onGoChat}>
+          השלב הבא: שאלו על הרכב בשיחה
+        </button>
+      )}
     </div>
     </>
   );

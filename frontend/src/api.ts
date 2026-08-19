@@ -78,6 +78,7 @@ export type SimilarCar = {
   fuel?: string | null;
   color?: string | null;
   category?: string | null;
+  magazine_url?: string | null;
 };
 export type VehicleImage = {
   url: string;
@@ -99,9 +100,13 @@ export type BuyerSummary = {
   ideas: string[];
   price_story?: string;
   insurance_story?: string;
+  price_title?: string;
   yad2_url?: string | null;
   mot_price_url?: string | null;
   insurance_url?: string | null;
+  levi_site_url?: string | null;
+  levi_play_url?: string | null;
+  levi_ios_url?: string | null;
 };
 
 export type LlmSettings = {

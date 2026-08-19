@@ -12,6 +12,7 @@ export function ChatPanel(props: {
   notesPrefix?: string;
   priorities?: string;
   onPriorities?: (v: string) => void;
+  onNeedKey?: () => void;
 }) {
   const [message, setMessage] = useState("נתח את הרכב. מה לשאול את המוכר ועל מה לא לוותר?");
   const [history, setHistory] = useState<{ role: string; content: string }[]>([]);
@@ -22,8 +23,14 @@ export function ChatPanel(props: {
     setHistory([]);
   }, [props.report.normalized]);
 
+  const needsKey = props.settings.provider !== "ollama" && !props.settings.api_key;
+
   async function send(e: FormEvent) {
     e.preventDefault();
+    if (needsKey) {
+      props.onNeedKey?.();
+      return;
+    }
     setError(null);
     setBusy(true);
     const payload = props.notesPrefix
@@ -77,10 +84,16 @@ export function ChatPanel(props: {
         ))}
       </div>
       <form className="row" onSubmit={send} style={{ marginTop: 10 }}>
-        <input value={message} onChange={(e) => setMessage(e.target.value)} />
-        <button className="primary" disabled={busy || (props.settings.provider !== "ollama" && !props.settings.api_key)}>
-          {busy ? "חושב…" : "שאל"}
-        </button>
+        <input value={message} onChange={(e) => setMessage(e.target.value)} disabled={needsKey} />
+        {needsKey ? (
+          <button className="primary nudge-blink" type="button" onClick={() => props.onNeedKey?.()}>
+            השלב הבא: הזינו מפתח בהגדרות
+          </button>
+        ) : (
+          <button className="primary" disabled={busy}>
+            {busy ? "חושב…" : "שאל"}
+          </button>
+        )}
       </form>
       {error && (
         <div style={{ marginTop: 12 }}>

@@ -250,21 +250,27 @@ def build_buyer_fields(
         market = est.model_dump()
         extra["market"] = market
 
-    levy_bits = ["לוי יצחק: אין API ציבורי"]
-    if market.get("importer_new"):
-        levy_bits.append(f"מחירון יבואן כחדש {ils(int(market['importer_new']))}")
-    if market.get("used_low") and market.get("used_high"):
-        levy_bits.append(f"שיערוך יד-2 גס {ils(int(market['used_low']))}–{ils(int(market['used_high']))}")
     fields.append(
         BuyerField(
             key="levy",
-            label="מחיר (לוי יצחק לא; חלופות כן)",
-            value=" · ".join(levy_bits),
-            found=True,
+            label="מחירון לוי יצחק",
+            value=None,
+            found=False,
             group="key",
             guide=GUIDES["levy"],
         )
     )
+    if market.get("importer_new"):
+        fields.append(
+            BuyerField(
+                key="importer_price",
+                label="מחירון יבואן (כחדש — לא לוי)",
+                value=ils(int(market["importer_new"])),
+                found=True,
+                group="key",
+                guide=GUIDES["levy"],
+            )
+        )
     if market.get("license_fee"):
         fields.append(
             BuyerField(
@@ -373,7 +379,11 @@ def build_buyer_summary(
         ideas=ideas[:5],
         price_story=str((extra.get("market") or {}).get("price_story") or ""),
         insurance_story=str((extra.get("market") or {}).get("insurance_story") or ""),
+        price_title=str((extra.get("market") or {}).get("price_title") or "מחירון לוי יצחק — אי אפשר לשלוף אוטומטית"),
         yad2_url=(extra.get("market") or {}).get("yad2_url"),
         mot_price_url=(extra.get("market") or {}).get("mot_price_url"),
         insurance_url=(extra.get("market") or {}).get("insurance_url"),
+        levi_site_url=(extra.get("market") or {}).get("levi_site_url"),
+        levi_play_url=(extra.get("market") or {}).get("levi_play_url"),
+        levi_ios_url=(extra.get("market") or {}).get("levi_ios_url"),
     )

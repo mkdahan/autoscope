@@ -35,6 +35,7 @@ export default function App() {
   const [settings, setSettings] = useState(loadSettings());
   const [notes, setNotes] = useState(loadNotes());
   const [priorities, setPriorities] = useState(loadPriorities());
+  const [promptNudge, setPromptNudge] = useState(false);
   const headline = useHeadline(report);
   const fullPrompt = useMemo(
     () => (report ? enrichPrompt(report.prompt, notes, priorities) : ""),
@@ -55,9 +56,31 @@ export default function App() {
     saveSession(session);
   }, [query, country, euCountry, language]);
 
+  function goTab(id: Tab) {
+    setTab(id);
+    if (id === "prompt" || id === "chat") setPromptNudge(false);
+    window.setTimeout(() => {
+      const el =
+        (id === "prompt" && document.getElementById("prompt-panel")) ||
+        document.getElementById("workspace");
+      el?.scrollIntoView({ behavior: "smooth", block: "start" });
+    }, 40);
+  }
+
+  function finishSearch(r: VehicleReport) {
+    setReport(r);
+    setTab("report");
+    setPromptNudge(true);
+    window.setTimeout(() => {
+      document.querySelector(".llm-cta")?.scrollIntoView({ behavior: "smooth", block: "center" });
+    }, 160);
+  }
+
   async function runSearch(nextQuery = query, auto = false) {
     setError(null);
+    setPromptNudge(false);
     setLoading(true);
+    document.getElementById("search-card")?.scrollIntoView({ behavior: "smooth", block: "center" });
     try {
       const r = await lookupVehicle({
         query: nextQuery,
@@ -65,8 +88,7 @@ export default function App() {
         eu_country: euCountry,
         language,
       });
-      setReport(r);
-      setTab("report");
+      finishSearch(r);
       if (auto) saveSession({ ...session, query: nextQuery, autoGo: false });
     } catch (err) {
       setError(fromUnknown(err, "חיפוש רכב"));
@@ -87,7 +109,16 @@ export default function App() {
   }, []);
 
   return (
-    <div className="app-shell">
+    <div className={`app-shell ${loading ? "is-searching-app" : ""}`}>
+      {loading && (
+        <div className="search-toast" role="status" aria-live="assertive">
+          <span className="search-spinner" aria-hidden />
+          <div>
+            <b>מתבצע חיפוש — המתינו בסבלנות</b>
+            <span>מאגרי משרד התחבורה לפעמים איטיים. אל תרעננו ואל תלחצו שוב.</span>
+          </div>
+        </div>
+      )}
       <header className="topbar">
         <a className="brand" href="/">
           <img src="/autoscope-icon.png" alt="סמל אוטוסקופ" />
@@ -102,12 +133,16 @@ export default function App() {
             {(
               [
                 ["report", "דוח"],
-                ["prompt", "פרומפט LLM"],
+                ["prompt", promptNudge && !loading ? "שאלו את ה-LLM" : "פרומפט LLM"],
                 ["chat", "שיחה עם API"],
                 ["settings", "הגדרות"],
               ] as const
             ).map(([id, label]) => (
-              <button key={id} className={tab === id ? "active" : ""} onClick={() => setTab(id)}>
+              <button
+                key={id}
+                className={`${tab === id ? "active" : ""} ${id === "prompt" && promptNudge && !loading ? "nudge-blink" : ""}`}
+                onClick={() => goTab(id)}
+              >
                 {label}
               </button>
             ))}
@@ -126,52 +161,71 @@ export default function App() {
         onCountry={setCountry}
         onEu={setEuCountry}
         onLang={setLanguage}
-        onResult={(r) => {
-          setReport(r);
-          setTab("report");
-        }}
+        onResult={finishSearch}
         onError={setError}
-        onLoading={setLoading}
+        onLoading={(v) => {
+          setLoading(v);
+          if (v) setPromptNudge(false);
+        }}
       />
 
       {error && <ErrorCard error={error} onDismiss={() => setError(null)} />}
 
-      {report?.buyer_summary && (
-        <BuyerSummaryCard summary={report.buyer_summary} image={report.image} />
-      )}
+      <div className={loading && report ? "results-dim" : undefined}>
+        {report?.buyer_summary && (
+          <BuyerSummaryCard
+            summary={report.buyer_summary}
+            image={report.image}
+            onAskLlm={() => goTab("prompt")}
+            askLlmNudge={promptNudge && !loading}
+          />
+        )}
 
-      {report && (
-        <>
-          <LeviPanel notes={notes} onChange={setNotes} />
-          <section className="panel">
-            {headline && (
-              <h3 style={{ marginTop: 0, fontFamily: '"Frank Ruhl Libre", serif', fontSize: 26 }}>
-                {headline}
-              </h3>
-            )}
-            {tab === "report" && <ReportView report={report} />}
-            {tab === "prompt" && (
-              <PromptPanel prompt={fullPrompt} priorities={priorities} onPriorities={setPriorities} />
-            )}
-            {tab === "chat" && (
-              <ChatPanel
-                report={report}
-                country={country}
-                euCountry={euCountry}
-                language={language}
-                settings={settings}
-                notesPrefix={enrichPrompt("", notes, priorities).trim()}
-                priorities={priorities}
-                onPriorities={setPriorities}
-              />
-            )}
-            {tab === "settings" && <SettingsPanel settings={settings} onChange={setSettings} />}
-          </section>
-        </>
-      )}
+        {report && (
+          <>
+            <LeviPanel notes={notes} onChange={setNotes} onAskLlm={() => goTab("prompt")} />
+            <section id="workspace" className="panel">
+              {headline && (
+                <h3 style={{ marginTop: 0, fontFamily: '"Frank Ruhl Libre", serif', fontSize: 26 }}>
+                  {headline}
+                </h3>
+              )}
+              {tab === "report" && <ReportView report={report} />}
+              {tab === "prompt" && (
+                <PromptPanel
+                  prompt={fullPrompt}
+                  priorities={priorities}
+                  onPriorities={setPriorities}
+                  onGoChat={() => goTab("chat")}
+                />
+              )}
+              {tab === "chat" && (
+                <ChatPanel
+                  report={report}
+                  country={country}
+                  euCountry={euCountry}
+                  language={language}
+                  settings={settings}
+                  notesPrefix={enrichPrompt("", notes, priorities).trim()}
+                  priorities={priorities}
+                  onPriorities={setPriorities}
+                  onNeedKey={() => goTab("settings")}
+                />
+              )}
+              {tab === "settings" && (
+                <SettingsPanel
+                  settings={settings}
+                  onChange={setSettings}
+                  onGoChat={() => goTab("chat")}
+                />
+              )}
+            </section>
+          </>
+        )}
+      </div>
 
       {!report && tab === "settings" && (
-        <section className="panel">
+        <section id="workspace" className="panel">
           <SettingsPanel settings={settings} onChange={setSettings} />
         </section>
       )}

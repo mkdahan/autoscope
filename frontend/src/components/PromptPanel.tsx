@@ -14,17 +14,22 @@ export function PromptPanel(props: {
   prompt: string;
   priorities: string;
   onPriorities: (v: string) => void;
+  onCopied?: () => void;
+  onGoChat?: () => void;
 }) {
   const [copied, setCopied] = useState(false);
+  const [nextChat, setNextChat] = useState(false);
 
   async function copy() {
     await navigator.clipboard.writeText(props.prompt);
     setCopied(true);
+    setNextChat(true);
+    props.onCopied?.();
     setTimeout(() => setCopied(false), 1600);
   }
 
   return (
-    <div>
+    <div id="prompt-panel">
       <p className="lede">
         מעתיקים את הטקסט, פותחים LLM חינמי, ומדביקים. הפרומפט כולל את נתוני הלוחית
         ושאלות חובה למוכר, למוסך ולחברת ליסינג.
@@ -41,13 +46,29 @@ export function PromptPanel(props: {
       </label>
       <div className="row" style={{ margin: "12px 0" }}>
         <button className="primary" type="button" onClick={copy}>
-          {copied ? "הועתק" : "העתק פרומפט"}
+          {copied ? "הועתק — פתחו עכשיו LLM" : "העתק פרומפט"}
         </button>
         {TARGETS.map((t) => (
-          <a key={t.id} className="ghost" href={t.url} target="_blank" rel="noreferrer" style={{ textDecoration: "none" }}>
-            {t.name}
+          <a
+            key={t.id}
+            className={`ghost ${nextChat && t.id === "chatgpt" ? "nudge-blink" : ""}`}
+            href={t.url}
+            target="_blank"
+            rel="noreferrer"
+            style={{ textDecoration: "none" }}
+          >
+            {t.id === "chatgpt" && nextChat ? "השלב הבא: ChatGPT" : t.name}
           </a>
         ))}
+        {props.onGoChat && (
+          <button
+            className={`ghost ${nextChat ? "nudge-blink" : ""}`}
+            type="button"
+            onClick={props.onGoChat}
+          >
+            או שאלו כאן באפליקציה
+          </button>
+        )}
       </div>
       <pre className="prompt-box">{props.prompt}</pre>
     </div>

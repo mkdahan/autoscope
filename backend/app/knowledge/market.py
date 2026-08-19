@@ -11,6 +11,9 @@ YAD2_CARS = "https://www.yad2.co.il/vehicles/cars"
 WOBI = "https://www.wobi.co.il/"
 INSURANCE_10B = "https://10b.co.il/compulsory/"
 TAX_USE_CAR = "https://www.misim.gov.il/mm_usecar10/UseCarScreen.aspx"
+LEVI_SITE = "https://levi-itzhak.co.il/"
+LEVI_PLAY = "https://play.google.com/store/apps/details?id=com.levinew.app"
+LEVI_IOS = "https://apps.apple.com/il/app/id1478184705"
 
 # Knesset Research (MMM), premiums paid 2023 — national average, not a quote.
 HOVA_AVG_2023 = 3508
@@ -194,20 +197,24 @@ def estimate_market(
         license_fee = license_fee_from_new(new_price, year)
 
     bits: list[str] = [
-        "מחירון לוי יצחק הוא מוצר קנייני — אין API ואין קובץ טבלה ציבורי, גם לא ברשות הדואר.",
-        "יד2 לא מפרסמת API; גרידה אסורה. יש קישור חיפוש לדגם.",
+        "אי אפשר לשלוף את מחירון לוי יצחק אוטומטית: זה מוצר קנייני בלי API ובלי קובץ טבלה ציבורי — גם לא ברשות הדואר, גם לא ב־data.gov.il.",
+        "האפליקציה הרשמית רצה בטלפון (אנדרואיד / אייפון) ובמק עם שבב Apple. אין גרסת דפדפן שאפשר להטמיע, ואין VM של אנדרואיד בתוך אוטוסקופ (זה מתקין כבד, וגרידה מהאפליקציה אסורה).",
+        "מה כן אפשר: לפתוח את האפליקציה או את האתר הרשמי, לבדוק לפי לוחית, ולהדביק את המחיר למטה אצלנו; מחירון העם של משרד התחבורה (עסקאות מדווחות); חיפוש מודעות ביד2 לפי דגם (יד2 בלי API, בלי גרידה).",
     ]
     if new_price:
-        bits.append(f"כן מצאנו מחירון יבואן רשמי (data.gov.il): {ils(new_price)} כשהרכב היה חדש{trim_note}.")
+        bits.append(
+            f"במאגר הממשלתי הפתוח כן יש מחירון יבואן — מחיר כשהרכב היה חדש, לא מחירון לוי: {ils(new_price)}{trim_note}."
+        )
         if used_low and used_high:
             bits.append(
                 f"שיערוך יד-שנייה גס לפי פחת טיפוסי לגיל {age}: {ils(used_low)}–{ils(used_high)} "
-                "(לא לוי יצחק, לא מחיר מודעה)."
+                "(השערה בלבד, לא לוי יצחק ולא מחיר מודעה)."
             )
-        bits.append(f"חלופה ממשלתית לעסקאות מדווחות: מחירון העם ({MOT_PEOPLE_PRICE}).")
         bits.append(f"רשות המסים — שווי שימוש לרכב צמוד: 2.48% ממחיר חדש לחודש ({TAX_USE_CAR}).")
     else:
-        bits.append("גם מחירון היבואן לא נמצא לדגם+שנה — נפוץ ביבוא אישי/מקביל. נשאר מחירון העם וחיפוש יד2.")
+        bits.append(
+            "לדגם+שנה הזה אין גם מחירון יבואן במאגר הממשלתי (נפוץ ביבוא אישי/מקביל). נשארות האפליקציה הרשמית, מחירון העם, ויד2."
+        )
 
     if license_fee:
         bits.append(f"אגרת רישוי שנתית לפי טבלת משרד התחבורה אפריל 2026: כ־{ils(license_fee)} (כולל אגרת רדיו).")
@@ -241,7 +248,11 @@ def estimate_market(
         makif_high=m_hi,
         price_story=" ".join(bits),
         insurance_story=" ".join(ins_bits),
+        price_title="מחירון לוי יצחק — אי אפשר לשלוף אוטומטית",
         yad2_url=yad2,
         mot_price_url=MOT_PEOPLE_PRICE,
         insurance_url=WOBI,
+        levi_site_url=LEVI_SITE,
+        levi_play_url=LEVI_PLAY,
+        levi_ios_url=LEVI_IOS,
     )

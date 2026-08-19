@@ -3,24 +3,30 @@ import { BuyerNotes } from "../notes";
 export function LeviPanel(props: {
   notes: BuyerNotes;
   onChange: (n: BuyerNotes) => void;
+  onAskLlm?: () => void;
 }) {
   const n = props.notes;
   return (
     <div className="panel" style={{ marginBottom: 16 }}>
       <h3 style={{ marginTop: 0, fontFamily: '"Frank Ruhl Libre", serif' }}>מחירון ומודעה</h3>
       <p className="lede">
-        ללוי יצחק <b>אין מסד טבלה ציבורי</b> ואין API. האפליקציה שלהם חוסמת הטמעה (iframe),
-        ושאיבה מ־sandbox תהיה גרידה של מוצר קנייני. הדרך החוקית: לפתוח את האפליקציה הרשמית,
-        להעתיק את המחיר, ולהדביק כאן — ואז זה נכנס לפרומפט. חלופות טבלאיות אמיתיות:
-        מחירון היבואן ב־data.gov.il (נשלף אוטומטית), שיערוך פחת גס, מחירון העם של משרד התחבורה,
-        וחיפוש יד2 לדגם. רשות הדואר לא מפרסמת מחירון רכב.
+        מחירון לוי יצחק <b>אי אפשר לשלוף</b>: אין API, אין קובץ טבלה ציבורי, והאפליקציה לא רצה בדפדפן
+        (גם לא ב־iframe וגם לא ב־VM של אנדרואיד בתוך אוטוסקופ — זה כבד וגרידה אסורה).
+        היא רשמית בטלפון: אנדרואיד, אייפון, ובמק עם שבב Apple. פתחו, בדקו לפי לוחית, והדביקו כאן.
+        חלופות פתוחות: מחירון העם, חיפוש יד2 לדגם, ומחירון יבואן אם הוא במאגר הממשלתי.
       </p>
       <div className="row" style={{ margin: "10px 0" }}>
+        <a className="ghost" href="https://levi-itzhak.co.il/" target="_blank" rel="noreferrer" style={{ textDecoration: "none" }}>
+          לוי יצחק — אתר
+        </a>
         <a className="ghost" href="https://play.google.com/store/apps/details?id=com.levinew.app" target="_blank" rel="noreferrer" style={{ textDecoration: "none" }}>
-          אפליקציית לוי יצחק
+          Google Play
+        </a>
+        <a className="ghost" href="https://apps.apple.com/il/app/id1478184705" target="_blank" rel="noreferrer" style={{ textDecoration: "none" }}>
+          App Store / מק
         </a>
         <a className="ghost" href="https://carlistprice.mot.gov.il/" target="_blank" rel="noreferrer" style={{ textDecoration: "none" }}>
-          מחירון העם (משרד התחבורה)
+          מחירון העם
         </a>
         <a className="ghost" href="https://cardna.co.il/" target="_blank" rel="noreferrer" style={{ textDecoration: "none" }}>
           CarDNA — שותף רשמי
@@ -64,6 +70,13 @@ export function LeviPanel(props: {
           />
         </label>
       </div>
+      {props.onAskLlm && (
+        <div className="row" style={{ marginTop: 12 }}>
+          <button className="primary" type="button" onClick={props.onAskLlm}>
+            השלב הבא: הכניסו את המחיר לפרומפט LLM
+          </button>
+        </div>
+      )}
     </div>
   );
 }

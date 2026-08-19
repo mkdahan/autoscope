@@ -8,6 +8,7 @@ import httpx
 from ..ckan import datastore_search, records_of, total_of
 from ..config import IL_RESOURCES
 from ..models import DatasetHit
+from .editorial import auto_urls
 
 
 REGISTRY_ORDER = [
@@ -264,6 +265,8 @@ async def lookup_israel(client: httpx.AsyncClient, plate: int) -> dict[str, Any]
                 if key in seen:
                     continue
                 seen.add(key)
+                fake = {"tozeret_nm": make, "kinuy_mishari": model, "shnat_yitzur": int(shnat)}
+                catalog, year_url, search = auto_urls(fake)
                 similar.append(
                     {
                         "make": make,
@@ -272,6 +275,7 @@ async def lookup_israel(client: httpx.AsyncClient, plate: int) -> dict[str, Any]
                         "fuel": rec.get("sug_delek_nm"),
                         "color": rec.get("tzeva_rechev"),
                         "category": sug,
+                        "magazine_url": year_url or catalog or search,
                     }
                 )
                 if len(similar) >= 6:

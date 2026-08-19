@@ -138,20 +138,39 @@ export function ReportView({ report }: { report: VehicleReport }) {
 
       <aside className="similar-side">
         <h3>באותה קטגוריה ובשנתון</h3>
-        <p className="hint">דגמים אחרים מאותו סוג דגם במאגר הרישוי, בלי לוחיות של אנשים אחרים.</p>
+        <p className="hint">דגמים אחרים מאותו סוג דגם במאגר הרישוי, בלי לוחיות של אנשים אחרים. לחיצה פותחת את מגזין אוטו.</p>
         {similar.length === 0 && <p className="hint">אין מספיק נתוני קטגוריה להשוואה.</p>}
-        {similar.map((c) => (
-          <div className="source" key={`${c.make}-${c.model}`}>
-            <div>
-              <b>
-                {c.make} {c.model}
-              </b>
-              <small>
-                {c.year ?? ""} {c.fuel ? `· ${c.fuel}` : ""} {c.category ? `· ${c.category}` : ""}
-              </small>
+        {similar.map((c) => {
+          const body = (
+            <>
+              <div>
+                <b>
+                  {c.make} {c.model}
+                </b>
+                <small>
+                  {c.year ?? ""} {c.fuel ? `· ${c.fuel}` : ""} {c.category ? `· ${c.category}` : ""}
+                </small>
+              </div>
+              {c.magazine_url && <span className="badge live">מגזין אוטו</span>}
+            </>
+          );
+          return c.magazine_url ? (
+            <a
+              className="source similar-mag"
+              key={`${c.make}-${c.model}`}
+              href={c.magazine_url}
+              target="_blank"
+              rel="noreferrer"
+              title="פתחו במגזין אוטו"
+            >
+              {body}
+            </a>
+          ) : (
+            <div className="source" key={`${c.make}-${c.model}`}>
+              {body}
             </div>
-          </div>
-        ))}
+          );
+        })}
       </aside>
     </div>
   );

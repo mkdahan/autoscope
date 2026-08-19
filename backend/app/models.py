@@ -89,6 +89,7 @@ class SimilarCar(BaseModel):
     fuel: str | None = None
     color: str | None = None
     category: str | None = None
+    magazine_url: str | None = None
 
 
 class VehicleImage(BaseModel):
@@ -112,9 +113,13 @@ class BuyerSummary(BaseModel):
     ideas: list[str] = Field(default_factory=list)
     price_story: str = ""
     insurance_story: str = ""
+    price_title: str = ""
     yad2_url: str | None = None
     mot_price_url: str | None = None
     insurance_url: str | None = None
+    levi_site_url: str | None = None
+    levi_play_url: str | None = None
+    levi_ios_url: str | None = None
 
 
 class MarketEstimate(BaseModel):
@@ -128,9 +133,13 @@ class MarketEstimate(BaseModel):
     makif_high: int | None = None
     price_story: str = ""
     insurance_story: str = ""
+    price_title: str = ""
     yad2_url: str | None = None
     mot_price_url: str | None = None
     insurance_url: str | None = None
+    levi_site_url: str | None = None
+    levi_play_url: str | None = None
+    levi_ios_url: str | None = None
 
 
 class VehicleReport(BaseModel):
