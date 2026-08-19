@@ -1,0 +1,1 @@
+"""Forum-derived model knowledge."""

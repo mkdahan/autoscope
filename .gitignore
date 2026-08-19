@@ -1,0 +1,17 @@
+.venv/
+__pycache__/
+*.pyc
+.pytest_cache/
+node_modules/
+frontend/dist/
+frontend/android/
+frontend/.capacitor/
+.idea/
+.vscode/
+_sample.json
+_plate_test.json
+_cdx.json
+
+*.egg-info/
+.env
+.DS_Store

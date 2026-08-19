@@ -1,0 +1,18 @@
+{
+  "name": "אוטוסקופ",
+  "short_name": "Autoscope",
+  "start_url": "/",
+  "display": "standalone",
+  "background_color": "#0B1F3A",
+  "theme_color": "#0B1F3A",
+  "lang": "he",
+  "dir": "rtl",
+  "icons": [
+    {
+      "src": "/autoscope-icon.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "any maskable"
+    }
+  ]
+}
