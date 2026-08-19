@@ -28,7 +28,7 @@ export type VehicleReport = {
   registry_source: string | null;
   datasets: DatasetHit[];
   sources: SourceLink[];
-  flags: { level: string; title: string; detail: string }[];
+  flags: { level: string; title: string; detail: string; action?: string }[];
   prompt: string;
   limitations: string[];
   fetched_at: string;

@@ -1,4 +1,5 @@
 import { BuyerSummary as Summary, VehicleImage } from "../api";
+import { ActionText } from "./ActionText";
 
 export function BuyerSummaryCard(props: { summary: Summary; image?: VehicleImage | null }) {
   const s = props.summary;
@@ -21,15 +22,23 @@ export function BuyerSummaryCard(props: { summary: Summary; image?: VehicleImage
         <div>
           <p className="eyebrow">תקציר קנייתי — הרכב שחיפשתם</p>
           <h3>{s.headline}</h3>
-          {s.blurb && <p className="buyer-blurb">{s.blurb}</p>}
+          {s.blurb && (
+            <p className="buyer-blurb">
+              <ActionText text={s.blurb} />
+            </p>
+          )}
           <div className="risk-row">
             <div className={`risk-chip score-${s.risk_score >= 65 ? "hi" : s.risk_score >= 40 ? "mid" : "lo"}`}>
               ציון סיכון {s.risk_score}/100
             </div>
-            <span>{s.risk_label}</span>
+            <span className={s.risk_score >= 40 ? "hl-action" : undefined}>{s.risk_label}</span>
             {s.test_days != null && (
               <span className="badge">
-                {s.test_days >= 0 ? `${s.test_days} ימים לטסט` : `הטסט פג לפני ${Math.abs(s.test_days)} ימים`}
+                {s.test_days >= 0 ? (
+                  `${s.test_days} ימים לטסט`
+                ) : (
+                  <strong className="hl-action">הטסט פג לפני {Math.abs(s.test_days)} ימים</strong>
+                )}
               </span>
             )}
           </div>
@@ -40,7 +49,9 @@ export function BuyerSummaryCard(props: { summary: Summary; image?: VehicleImage
           {s.price_story && (
             <div>
               <h4>מחיר — לוי יצחק לא, אבל כן מצאנו</h4>
-              <p className="buyer-blurb">{s.price_story}</p>
+              <p className="buyer-blurb">
+                <ActionText text={s.price_story} />
+              </p>
               <div className="row">
                 {s.mot_price_url && (
                   <a className="ghost" href={s.mot_price_url} target="_blank" rel="noreferrer" style={{ textDecoration: "none" }}>
@@ -58,7 +69,9 @@ export function BuyerSummaryCard(props: { summary: Summary; image?: VehicleImage
           {s.insurance_story && (
             <div>
               <h4>ביטוח — שיערוך גס, לא הצעה</h4>
-              <p className="buyer-blurb">{s.insurance_story}</p>
+              <p className="buyer-blurb">
+                <ActionText text={s.insurance_story} />
+              </p>
               <div className="row">
                 {s.insurance_url && (
                   <a className="ghost" href={s.insurance_url} target="_blank" rel="noreferrer" style={{ textDecoration: "none" }}>
@@ -94,11 +107,19 @@ export function BuyerSummaryCard(props: { summary: Summary; image?: VehicleImage
         <div className={`magazine ${mag.fetched ? "got" : ""}`}>
           <div>
             <b>{mag.fetched ? "מגזין אוטו — נשלף תקציר לדגם" : "מגזין אוטו — קישור לדגם"}</b>
-            <p>{mag.fetched ? mag.summary : "לא הצלחנו למשוך את חוות הדעת אוטומטית (ייתכן שהדגם בעברית בלי slug, או שהעמוד חסום). פתחו את הקישור לפי שנה."}</p>
+            <p>
+              {mag.fetched ? (
+                <ActionText text={mag.summary} />
+              ) : (
+                <ActionText text="לא הצלחנו למשוך את חוות הדעת אוטומטית (ייתכן שהדגם בעברית בלי slug, או שהעמוד חסום). פתחו את הקישור לפי שנה." />
+              )}
+            </p>
             {mag.known_issues.length > 0 && (
               <ul>
                 {mag.known_issues.map((iss) => (
-                  <li key={iss.slice(0, 40)}>{iss}</li>
+                  <li key={iss.slice(0, 40)}>
+                    <ActionText text={iss} />
+                  </li>
                 ))}
               </ul>
             )}
@@ -120,7 +141,9 @@ export function BuyerSummaryCard(props: { summary: Summary; image?: VehicleImage
           <h4>מפורומים (קארספורום / תפוז) — כדאי לזכור ברכב הזה</h4>
           <ol>
             {s.ideas.map((idea) => (
-              <li key={idea}>{idea}</li>
+              <li key={idea}>
+                <ActionText text={idea} />
+              </li>
             ))}
           </ol>
         </div>

@@ -6,43 +6,106 @@
 $ErrorActionPreference = "Stop"
 [Net.ServicePointManager]::SecurityProtocol = [Net.SecurityProtocolType]::Tls12
 
-function Initialize-ConsoleHebrew {
-  # Windows Terminal handles UTF-8 + RTL. Classic conhost with code page 65001
-  # prints Hebrew reversed; cmd.exe may also treat a Hebrew letter as a command.
+function Test-HebrewWindows {
+  # Display language of the OS — not "user types Hebrew in chat".
+  # English Windows cmd.exe has no RTL, so Hebrew comes out mirrored.
+  $names = New-Object System.Collections.Generic.List[string]
+  foreach ($c in @(
+      [System.Globalization.CultureInfo]::InstalledUICulture,
+      [System.Globalization.CultureInfo]::CurrentUICulture,
+      [System.Globalization.CultureInfo]::CurrentCulture
+    )) {
+    if ($c) {
+      [void]$names.Add($c.Name)
+      [void]$names.Add($c.TwoLetterISOLanguageName)
+    }
+  }
+  try {
+    $sys = Get-WinSystemLocale -ErrorAction Stop
+    if ($sys) {
+      [void]$names.Add($sys.Name)
+      [void]$names.Add($sys.TwoLetterISOLanguageName)
+    }
+  } catch { }
+  try {
+    $nls = Get-ItemProperty -Path "HKLM:\SYSTEM\CurrentControlSet\Control\Nls\Language" -ErrorAction Stop
+    if ($nls.InstallLanguage -eq "040D" -or $nls.Default -eq "040D") { return $true }
+  } catch { }
+  return [bool]($names | Where-Object { $_ -like "he*" })
+}
+
+function ConvertTo-VisualHebrew([string]$Text) {
+  if ([string]::IsNullOrEmpty($Text)) { return $Text }
+  $sb = New-Object System.Text.StringBuilder
+  $run = New-Object System.Text.StringBuilder
+  foreach ($ch in $Text.ToCharArray()) {
+    $code = [int]$ch
+    if ($code -ge 0x0590 -and $code -le 0x05FF) {
+      [void]$run.Insert(0, $ch)
+    } else {
+      if ($run.Length -gt 0) {
+        [void]$sb.Append($run.ToString())
+        [void]$run.Clear()
+      }
+      [void]$sb.Append($ch)
+    }
+  }
+  if ($run.Length -gt 0) { [void]$sb.Append($run.ToString()) }
+  return $sb.ToString()
+}
+
+function L([string]$He, [string]$En) {
+  if (-not $script:UseHebrewUi) { return $En }
+  if ($script:VisualHebrew) { return (ConvertTo-VisualHebrew $He) }
+  return $He
+}
+
+$script:UseHebrewUi = Test-HebrewWindows
+# Classic conhost on Hebrew Windows still often mirrors UTF-8; reverse runs there.
+$script:VisualHebrew = $script:UseHebrewUi -and -not [bool]$env:WT_SESSION
+
+function Initialize-ConsoleEncoding {
+  $utf8 = New-Object System.Text.UTF8Encoding $false
   if ($env:WT_SESSION) {
-    $utf8 = New-Object System.Text.UTF8Encoding $false
     [Console]::OutputEncoding = $utf8
     [Console]::InputEncoding = $utf8
     $script:OutputEncoding = $utf8
     return
   }
-  try {
-    cmd /c "chcp 1255 >nul"
-    $heb = [System.Text.Encoding]::GetEncoding(1255)
-    [Console]::OutputEncoding = $heb
-    [Console]::InputEncoding = $heb
-    $script:OutputEncoding = $heb
-  } catch {
-    [Console]::OutputEncoding = [System.Text.Encoding]::UTF8
+  if ($script:UseHebrewUi) {
+    try {
+      cmd /c "chcp 1255 >nul"
+      $heb = [System.Text.Encoding]::GetEncoding(1255)
+      [Console]::OutputEncoding = $heb
+      [Console]::InputEncoding = $heb
+      $script:OutputEncoding = $heb
+      return
+    } catch { }
   }
+  [Console]::OutputEncoding = $utf8
+  [Console]::InputEncoding = $utf8
+  $script:OutputEncoding = $utf8
 }
 
-# Prefer Windows Terminal so Hebrew is not mirrored. Skip if already inside it.
-if (-not $env:WT_SESSION -and -not $env:AUTOSCOPE_SKIP_WT) {
+# Relaunch in Windows Terminal only when the OS UI is Hebrew (RTL).
+if ($script:UseHebrewUi -and -not $env:WT_SESSION -and -not $env:AUTOSCOPE_SKIP_WT) {
   $wtCmd = Get-Command wt.exe -ErrorAction SilentlyContinue
   if ($wtCmd) {
-    $extra = @()
-    if ($ApiOnly) { $extra += "-ApiOnly" }
-    if ($WebOnly) { $extra += "-WebOnly" }
-    $arg = "-d `"$PSScriptRoot`" -- powershell.exe -NoProfile -ExecutionPolicy Bypass -File `"$PSCommandPath`""
-    if ($extra.Count) { $arg += " " + ($extra -join " ") }
-    Start-Process -FilePath $wtCmd.Source -ArgumentList $arg
+    $wtArgs = @(
+      "-d", $PSScriptRoot,
+      "--",
+      "powershell.exe", "-NoProfile", "-ExecutionPolicy", "Bypass",
+      "-File", $PSCommandPath
+    )
+    if ($ApiOnly) { $wtArgs += "-ApiOnly" }
+    if ($WebOnly) { $wtArgs += "-WebOnly" }
+    Start-Process -FilePath $wtCmd.Source -ArgumentList $wtArgs
     exit 0
   }
 }
 
 try {
-  Initialize-ConsoleHebrew
+  Initialize-ConsoleEncoding
 } catch { }
 
 $Root = Split-Path -Parent $MyInvocation.MyCommand.Path
@@ -54,9 +117,9 @@ $DeveloperEmail = "mkdahan@gmail.com"
 $PythonMinMajor = 3
 $PythonMinMinor = 10
 
-function Write-Step([string]$text) {
+function Write-Step([string]$He, [string]$En) {
   Write-Host ""
-  Write-Host "==> $text" -ForegroundColor Cyan
+  Write-Host "==> $(L $He $En)" -ForegroundColor Cyan
 }
 
 function Refresh-Path {
@@ -92,7 +155,10 @@ function Test-Port([int]$Port) {
 function Fail-WithHelp {
   param([string]$Message, [System.Management.Automation.ErrorRecord]$Err)
   $detail = if ($Err) { $Err.ToString() + "`n" + $Err.ScriptStackTrace } else { "" }
-  $repair = @"
+  $os = [Environment]::OSVersion.VersionString
+  $arch = [Runtime.InteropServices.RuntimeInformation]::OSArchitecture
+  if ($script:UseHebrewUi) {
+    $repair = @"
 אתה מהנדס שמתקן את הפעלת אוטוסקופ במחשב Windows.
 המשתמש מריץ run-autoscope.bat שאמור להתקין Python 3.10+, Node.js LTS, חבילות pip/npm, ואז לפתוח http://localhost:5173.
 
@@ -102,27 +168,44 @@ $Message
 פירוט:
 $detail
 
-מערכת: $([Environment]::OSVersion.VersionString)
-ארכיטקטורה: $([Runtime.InteropServices.RuntimeInformation]::OSArchitecture)
+מערכת: $os
+ארכיטקטורה: $arch
 
 תן צעדים קונקרטיים: winget / מתקין Python שקט / Node portable ב-%LOCALAPPDATA%\Autoscope\runtime\node.
 אל תמציא נתיבים. מייל המפתח: $DeveloperEmail
 "@
+  } else {
+    $repair = @"
+You are fixing Autoscope startup on Windows.
+The user runs run-autoscope.bat which should install Python 3.10+, Node.js LTS, pip/npm packages, then open http://localhost:5173.
+
+Error:
+$Message
+
+Details:
+$detail
+
+OS: $os
+Arch: $arch
+
+Give concrete steps: winget / quiet Python installer / portable Node under %LOCALAPPDATA%\Autoscope\runtime\node.
+Do not invent paths. Developer email: $DeveloperEmail
+"@
+  }
   Write-Host ""
-  Write-Host "ההפעלה נכשלה: $Message" -ForegroundColor Red
+  Write-Host "$(L 'ההפעלה נכשלה:' 'Startup failed:') $Message" -ForegroundColor Red
   if ($detail) { Write-Host $detail -ForegroundColor DarkRed }
   Write-Host ""
-  Write-Host "אפשר להעתיק את פרומפט התיקון ולשלוח ל-ChatGPT/Claude, או לפנות למפתח:" -ForegroundColor Yellow
+  Write-Host (L "אפשר להעתיק את פרומפט התיקון ולשלוח ל-ChatGPT/Claude, או לפנות למפתח:" "Copy the repair prompt to ChatGPT/Claude, or email the developer:") -ForegroundColor Yellow
   Write-Host "  $DeveloperEmail"
   try { Set-Clipboard -Value $repair } catch { }
-  $subject = [Uri]::EscapeDataString("[אוטוסקופ] כשל בהפעלה")
-  $body = [Uri]::EscapeDataString($repair.Substring(0, [Math]::Min(1800, $repair.Length)))
+  $subject = [Uri]::EscapeDataString((L "[אוטוסקופ] כשל בהפעלה" "[Autoscope] startup failed"))
   Write-Host "  mailto:$DeveloperEmail?subject=$subject"
   Write-Host ""
-  Write-Host "----- פרומפט תיקון ל-LLM -----" -ForegroundColor Yellow
+  Write-Host (L "----- פרומפט תיקון ל-LLM -----" "----- LLM repair prompt -----") -ForegroundColor Yellow
   Write-Host $repair
   Write-Host ""
-  Write-Host "פרומפט התיקון הועתק ללוח אם אפשר. לשליחה ידנית: mailto:$DeveloperEmail"
+  Write-Host (L "פרומפט התיקון הועתק ללוח אם אפשר. לשליחה ידנית: mailto:$DeveloperEmail" "Repair prompt copied to clipboard if possible. Manual: mailto:$DeveloperEmail")
   exit 1
 }
 
@@ -196,7 +279,7 @@ function Find-Python {
 function Install-WingetPackage([string]$Id) {
   $winget = Get-Command winget -ErrorAction SilentlyContinue
   if (-not $winget) { return $false }
-  Write-Host "מנסה להתקין עם winget: $Id"
+  Write-Host "$(L 'מנסה להתקין עם winget:' 'Trying winget install:') $Id"
   $argsCommon = @(
     "install", "-e", "--id", $Id,
     "--accept-package-agreements", "--accept-source-agreements",
@@ -211,10 +294,10 @@ function Install-WingetPackage([string]$Id) {
 function Ensure-Python {
   $existing = Find-Python
   if ($existing) {
-    Write-Host "נמצא Python: $existing"
+    Write-Host "$(L 'נמצא Python:' 'Found Python:') $existing"
     return $existing
   }
-  Write-Step "Python לא נמצא — מתקין 3.12"
+  Write-Step "Python לא נמצא — מתקין 3.12" "Python not found — installing 3.12"
   $ok = $false
   foreach ($id in @("Python.Python.3.12", "Python.Python.3.13", "Python.Python.3.11")) {
     if (Install-WingetPackage $id) { $ok = $true; break }
@@ -224,23 +307,23 @@ function Ensure-Python {
     $suffix = Get-OsPythonSuffix
     $url = "https://www.python.org/ftp/python/$ver/python-$ver$suffix.exe"
     $setup = Join-Path $env:TEMP "autoscope-python-setup.exe"
-    Write-Host "מוריד את מתקין Python מ-python.org..."
+    Write-Host (L "מוריד את מתקין Python מ-python.org..." "Downloading the Python installer from python.org...")
     Invoke-WebRequest -Uri $url -OutFile $setup
     $p = Start-Process -FilePath $setup -ArgumentList @(
       "/quiet", "InstallAllUsers=0", "PrependPath=1",
       "Include_pip=1", "Include_launcher=1", "Include_test=0"
     ) -Wait -PassThru
     if ($p.ExitCode -ne 0) {
-      throw "מתקין Python הסתיים עם קוד $($p.ExitCode)"
+      throw (L "מתקין Python הסתיים עם קוד $($p.ExitCode)" "Python installer exited with code $($p.ExitCode)")
     }
   }
   Refresh-Path
   Start-Sleep -Seconds 2
   $python = Find-Python
   if (-not $python) {
-    throw "Python הותקן אבל לא נמצא ב-PATH. סגרו את החלון, פתחו מחדש את run-autoscope.bat."
+    throw (L "Python הותקן אבל לא נמצא ב-PATH. סגרו את החלון, פתחו מחדש את run-autoscope.bat." "Python installed but not on PATH. Close this window and run run-autoscope.bat again.")
   }
-  Write-Host "Python מוכן: $python"
+  Write-Host "$(L 'Python מוכן:' 'Python ready:') $python"
   return $python
 }
 
@@ -261,20 +344,20 @@ function Find-Node {
 function Ensure-Node {
   $dir = Find-Node
   if ($dir) {
-    Write-Host "נמצא Node: $dir"
+    Write-Host "$(L 'נמצא Node:' 'Found Node:') $dir"
     $env:Path = "$dir;$env:Path"
     return
   }
-  Write-Step "Node.js לא נמצא — מתקין LTS"
+  Write-Step "Node.js לא נמצא — מתקין LTS" "Node.js not found — installing LTS"
   if (Install-WingetPackage "OpenJS.NodeJS.LTS") {
     Refresh-Path
     $dir = Find-Node
     if ($dir) { $env:Path = "$dir;$env:Path"; return }
   }
-  Write-Host "מוריד Node.js נייד (בלי הרשאות מנהל)..."
+  Write-Host (L "מוריד Node.js נייד (בלי הרשאות מנהל)..." "Downloading portable Node.js (no admin required)...")
   $idx = Invoke-RestMethod "https://nodejs.org/dist/index.json"
   $rel = $idx | Where-Object { $_.lts } | Select-Object -First 1
-  if (-not $rel) { throw "לא ניתן לקרוא את רשימת גרסאות Node.js" }
+  if (-not $rel) { throw (L "לא ניתן לקרוא את רשימת גרסאות Node.js" "Could not read the Node.js version list") }
   $arch = Get-OsNodeZip
   $zipName = "node-$($rel.version)-$arch.zip"
   $url = "https://nodejs.org/dist/$($rel.version)/$zipName"
@@ -291,48 +374,48 @@ function Ensure-Node {
   Remove-Item $extract -Recurse -Force -ErrorAction SilentlyContinue
   $env:Path = "$dest;$env:Path"
   if (-not (Get-Command node -ErrorAction SilentlyContinue)) {
-    throw "Node הותקן ל-$dest אבל node.exe לא רץ"
+    throw (L "Node הותקן ל-$dest אבל node.exe לא רץ" "Node was installed to $dest but node.exe did not run")
   }
-  Write-Host "Node מוכן: $dest ($(& node -v))"
+  Write-Host "$(L 'Node מוכן:' 'Node ready:') $dest ($(& node -v))"
 }
 
 function Ensure-Git {
   Refresh-Path
   if (Get-Command git -ErrorAction SilentlyContinue) {
-    Write-Host "נמצא Git: $((Get-Command git).Source)"
+    Write-Host "$(L 'נמצא Git:' 'Found Git:') $((Get-Command git).Source)"
     return
   }
-  Write-Step "Git לא נמצא — מתקין (נדרש לעדכון מ-GitHub)"
+  Write-Step "Git לא נמצא — מתקין (נדרש לעדכון מ-GitHub)" "Git not found — installing (needed for GitHub updates)"
   if (Install-WingetPackage "Git.Git") {
     Refresh-Path
     $env:Path = "C:\Program Files\Git\cmd;$env:Path"
     if (Get-Command git -ErrorAction SilentlyContinue) { return }
   }
-  throw "Git נדרש לעדכון. התקינו מ-https://git-scm.com/download/win ואז הריצו שוב."
+  throw (L "Git נדרש לעדכון. התקינו מ-https://git-scm.com/download/win ואז הריצו שוב." "Git is required for updates. Install from https://git-scm.com/download/win and run again.")
 }
 
 function Ensure-Backend([string]$PythonExe) {
-  Write-Step "מתקין חבילות Python"
+  Write-Step "מתקין חבילות Python" "Installing Python packages"
   $venv = Join-Path $Backend ".venv"
   $venvPy = Join-Path $venv "Scripts\python.exe"
   if (-not (Test-Path $venvPy)) {
     & $PythonExe -m venv $venv
   }
-  if (-not (Test-Path $venvPy)) { throw "יצירת סביבה וירטואלית נכשלה" }
+  if (-not (Test-Path $venvPy)) { throw (L "יצירת סביבה וירטואלית נכשלה" "Failed to create the Python virtual environment") }
   & $venvPy -m pip install --upgrade pip
   & $venvPy -m pip install -r $Requirements
   return $venvPy
 }
 
 function Ensure-Frontend {
-  Write-Step "מתקין חבילות ממשק (npm)"
+  Write-Step "מתקין חבילות ממשק (npm)" "Installing UI packages (npm)"
   if (-not (Get-Command npm -ErrorAction SilentlyContinue)) {
-    throw "npm לא נמצא אחרי התקנת Node"
+    throw (L "npm לא נמצא אחרי התקנת Node" "npm was not found after installing Node")
   }
   Push-Location $Frontend
   try {
     & npm install
-    if ($LASTEXITCODE -ne 0) { throw "npm install נכשל (קוד $LASTEXITCODE)" }
+    if ($LASTEXITCODE -ne 0) { throw (L "npm install נכשל (קוד $LASTEXITCODE)" "npm install failed (code $LASTEXITCODE)") }
   } finally {
     Pop-Location
   }
@@ -341,18 +424,18 @@ function Ensure-Frontend {
 function Start-Servers([string]$VenvPython) {
   if (-not $WebOnly) {
     if (Test-Port 8787) {
-      Write-Host "שרת ה-API כבר רץ על פורט 8787"
+      Write-Host (L "שרת ה-API כבר רץ על פורט 8787" "API server already running on port 8787")
     } else {
-      Write-Step "מפעיל API"
+      Write-Step "מפעיל API" "Starting API"
       $apiCmd = "title Autoscope API && cd /d `"$Backend`" && `"$VenvPython`" -m uvicorn app.main:app --host 127.0.0.1 --port 8787 --reload"
       Start-Process -FilePath "cmd.exe" -ArgumentList "/k", $apiCmd | Out-Null
     }
   }
   if (-not $ApiOnly) {
     if (Test-Port 5173) {
-      Write-Host "הממשק כבר רץ על פורט 5173"
+      Write-Host (L "הממשק כבר רץ על פורט 5173" "UI already running on port 5173")
     } else {
-      Write-Step "מפעיל ממשק"
+      Write-Step "מפעיל ממשק" "Starting UI"
       $uiCmd = "title Autoscope UI && cd /d `"$Frontend`" && npm run dev"
       Start-Process -FilePath "cmd.exe" -ArgumentList "/k", $uiCmd | Out-Null
     }
@@ -361,14 +444,14 @@ function Start-Servers([string]$VenvPython) {
 
 function Wait-And-Open {
   if ($ApiOnly) { return }
-  Write-Step "מחכה שהממשק יהיה מוכן"
+  Write-Step "מחכה שהממשק יהיה מוכן" "Waiting for the UI to be ready"
   $ok = $false
   foreach ($i in 1..40) {
     if (Test-Port 5173) { $ok = $true; break }
     Start-Sleep -Milliseconds 500
   }
   if (-not $ok) {
-    Write-Host "הממשק עדיין עולה. פתחו ידנית http://localhost:5173" -ForegroundColor Yellow
+    Write-Host (L "הממשק עדיין עולה. פתחו ידנית http://localhost:5173" "UI is still starting. Open http://localhost:5173 manually") -ForegroundColor Yellow
   }
   Start-Process "http://localhost:5173"
 }
@@ -376,10 +459,10 @@ function Wait-And-Open {
 try {
   Set-Location $Root
   Write-Host "========================================"
-  Write-Host "  אוטוסקופ — התקנה והפעלה"
+  Write-Host ("  " + (L "אוטוסקופ — התקנה והפעלה" "Autoscope — setup and launch"))
   Write-Host "========================================"
-  if (-not (Test-Path $Requirements)) { throw "לא נמצא backend\requirements.txt. הריצו מתיקיית הפרויקט." }
-  if (-not (Test-Path (Join-Path $Frontend "package.json"))) { throw "לא נמצא frontend\package.json." }
+  if (-not (Test-Path $Requirements)) { throw (L "לא נמצא backend\requirements.txt. הריצו מתיקיית הפרויקט." "Missing backend\requirements.txt. Run from the project folder.") }
+  if (-not (Test-Path (Join-Path $Frontend "package.json"))) { throw (L "לא נמצא frontend\package.json." "Missing frontend\package.json.") }
 
   Refresh-Path
   $python = $null
@@ -396,13 +479,13 @@ try {
   Start-Servers $venvPy
   Wait-And-Open
   Write-Host ""
-  Write-Host "האפליקציה נפתחה בדפדפן: http://localhost:5173" -ForegroundColor Green
+  Write-Host "$(L 'האפליקציה נפתחה בדפדפן:' 'App opened in the browser:') http://localhost:5173" -ForegroundColor Green
   Write-Host "API: http://127.0.0.1:8787/api/health"
-  Write-Host "כדי לעצור — סגרו את החלונות Autoscope API ו-Autoscope UI."
-  Write-Host "אם משהו נשבר: $DeveloperEmail"
+  Write-Host (L "כדי לעצור — סגרו את החלונות Autoscope API ו-Autoscope UI." "To stop — close the Autoscope API and Autoscope UI windows.")
+  Write-Host "$(L 'אם משהו נשבר:' 'If something breaks:') $DeveloperEmail"
   if ($env:AUTOSCOPE_PAUSE -eq "1") {
     Write-Host ""
-    Read-Host "לחצו Enter כדי לסגור חלון זה (השרתים ימשיכו לרוץ)"
+    Read-Host (L "לחצו Enter כדי לסגור חלון זה (השרתים ימשיכו לרוץ)" "Press Enter to close this window (servers keep running)")
   }
 } catch {
   Fail-WithHelp -Message $_.Exception.Message -Err $_

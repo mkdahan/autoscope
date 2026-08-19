@@ -126,6 +126,14 @@ a { color: var(--teal-ink); }
 .flag.warn { border-color: #f9dbaf; background: #fffcf5; }
 .flag.info { border-color: #bfe3e1; background: #f3fbfa; }
 .flag b { display: block; margin-bottom: 2px; }
+.flag.alert b, .flag.warn b { color: #b42318; }
+.hl-action {
+  color: #b42318;
+  font-weight: 800;
+  background: #fee4e2;
+  padding: 0 0.25em;
+  border-radius: 4px;
+}
 .error-card { margin-bottom: 18px; }
 .error-card a.ghost { text-decoration: none; display: inline-flex; align-items: center; }
 .error-card summary { cursor: pointer; color: var(--muted); font-size: 13px; }
@@ -256,7 +264,7 @@ a { color: var(--teal-ink); }
 .report-layout { display: grid; grid-template-columns: 1fr 260px; gap: 22px; align-items: start; }
 .similar-side { position: sticky; top: 12px; display: grid; gap: 8px; }
 .similar-side h3 { margin: 0; font-size: 16px; }
-.kv.is-missing strong { color: var(--muted); font-weight: 500; }
+.kv.is-missing strong { color: #b42318; font-weight: 800; }
 .tip { position: relative; }
 .tip-bubble {
   position: absolute;

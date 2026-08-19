@@ -22,104 +22,120 @@ from .models import DatasetHit, LookupRequest, SimilarCar, SourceLink, VehicleIm
 from .normalize import detect_query, format_il_plate
 
 
+def _flag(level: str, title: str, detail: str, action: str | None = None) -> dict[str, str]:
+    text = detail
+    act = action
+    if act is None and " — " in text:
+        text, act = text.rsplit(" — ", 1)
+    row: dict[str, str] = {"level": level, "title": title, "detail": text}
+    if act:
+        row["action"] = act.strip()
+    return row
+
+
 def _flags_il(vehicle: dict[str, Any] | None, extra: dict[str, Any], datasets: list[DatasetHit]) -> list[dict[str, str]]:
     flags: list[dict[str, str]] = []
     if not vehicle:
         flags.append(
-            {
-                "level": "warn",
-                "title": "לא נמצא ברישום הפעיל",
-                "detail": "ייתכן שהרכב לא פעיל, בוטל, או שהלוחית שגויה.",
-            }
+            _flag(
+                "warn",
+                "לא נמצא ברישום הפעיל",
+                "ייתכן שהרכב לא פעיל, בוטל, או שהלוחית שגויה.",
+                "אל תשלמו מקדמה לפני בדיקת רישיון פיזי.",
+            )
         )
         return flags
     zihum = vehicle.get("kvutzat_zihum")
     if isinstance(zihum, (int, float)) and zihum >= 13:
         flags.append(
-            {
-                "level": "warn",
-                "title": "קבוצת זיהום גבוהה",
-                "detail": f"קבוצה {int(zihum)}/15 — אגרה, דלק וערך מכירה נפגעים.",
-            }
+            _flag(
+                "warn",
+                "קבוצת זיהום גבוהה",
+                f"קבוצה {int(zihum)}/15 — אגרה, דלק וערך מכירה נפגעים.",
+            )
         )
     baalut = str(vehicle.get("baalut") or "")
     summary = extra.get("ownership_summary") or {}
     if summary.get("had_lease") or any(x in baalut for x in ("ליסינג", "החכר")):
         flags.append(
-            {
-                "level": "warn",
-                "title": "היה בליסינג / החכר",
-                "detail": "מופיע בהיסטוריית הבעלות כהחכר. אין שם חברה (אלבר/שלמה וכו') במאגר הפתוח — דרשו דוח טיפולים ודוח נזקים מהמוכר/חברת הליסינג.",
-            }
+            _flag(
+                "warn",
+                "היה בליסינג / החכר",
+                "מופיע בהיסטוריית הבעלות כהחכר. אין שם חברה (אלבר/שלמה וכו') במאגר הפתוח.",
+                "דרשו דוח טיפולים ודוח נזקים מהמוכר/חברת הליסינג.",
+            )
         )
     if summary.get("had_rental") or "השכרה" in baalut:
         flags.append(
-            {
-                "level": "alert",
-                "title": "היה רכב השכרה",
-                "detail": "מקוריות «השכרה» נשארת ברישיון לתמיד גם אחרי מכירה לפרטי. בלאי נהגים מרובים.",
-            }
+            _flag(
+                "alert",
+                "היה רכב השכרה",
+                "מקוריות «השכרה» נשארת ברישיון לתמיד גם אחרי מכירה לפרטי. בלאי נהגים מרובים.",
+                "דרשו דוח נזקים והיסטוריית טיפולים בכתב — לא בעל-פה.",
+            )
         )
     if summary.get("had_dealer"):
         flags.append(
-            {
-                "level": "info",
-                "title": "עבר אצל סוחר",
-                "detail": "יש תקופת בעלות «סוחר» — שאלו כמה זמן עמד במגרש ומדוע.",
-            }
+            _flag(
+                "info",
+                "עבר אצל סוחר",
+                "יש תקופת בעלות «סוחר» — שאלו כמה זמן עמד במגרש ומדוע.",
+            )
         )
     tozeret = str(vehicle.get("tozeret_nm") or "")
     if "ארהב" in tozeret or "ארה״ב" in tozeret:
         flags.append(
-            {
-                "level": "info",
-                "title": "מפרט אמריקאי / יבוא",
-                "detail": "חלפים, תוכנות מוסך וביטוח שונים ממפרט אירופי מקומי.",
-            }
+            _flag(
+                "info",
+                "מפרט אמריקאי / יבוא",
+                "חלפים, תוכנות מוסך וביטוח שונים ממפרט אירופי מקומי.",
+                "בדקו מוסך שמכיר את המפרט ופרמיית ביטוח לפני מקדמה.",
+            )
         )
     importer = next((d for d in datasets if d.dataset == "importer_prices"), None)
     if importer is not None and not importer.records:
         flags.append(
-            {
-                "level": "info",
-                "title": "אין מחירון יבואן רשמי לדגם+שנה",
-                "detail": "הדגם לא מופיע במחירון היבואנים הממשלתי — נפוץ ביבוא אישי/מקביל. אין מחיר חדש רשמי להשוות אליו.",
-            }
+            _flag(
+                "info",
+                "אין מחירון יבואן רשמי לדגם+שנה",
+                "הדגם לא מופיע במחירון היבואנים הממשלתי — נפוץ ביבוא אישי/מקביל. אין מחיר חדש רשמי להשוות אליו.",
+            )
         )
     if extra.get("is_public_fleet"):
         kind = extra.get("public_kind") or "מונית/הסעות/אוטובוס"
         flags.append(
-            {
-                "level": "alert",
-                "title": f"רכב ציבורי פעיל: {kind}",
-                "detail": "הלוחית במאגר כלי הרכב הציבוריים. אם אתם קונים לשימוש פרטי — זו כנראה לא העסקה.",
-            }
+            _flag(
+                "alert",
+                f"רכב ציבורי פעיל: {kind}",
+                "הלוחית במאגר כלי הרכב הציבוריים. אם אתם קונים לשימוש פרטי — זו כנראה לא העסקה.",
+            )
         )
     if extra.get("public_model_count"):
         flags.append(
-            {
-                "level": "info",
-                "title": "הדגם מופיע בצי ציבורי",
-                "detail": f"{extra['public_model_count']} כלי רכב ציבוריים מאותו דגם (מוניות/הסעות) — בדקו בלאי הסעות גם אם הלוחית הזו פרטית.",
-            }
+            _flag(
+                "info",
+                "הדגם מופיע בצי ציבורי",
+                f"{extra['public_model_count']} כלי רכב ציבוריים מאותו דגם (מוניות/הסעות) — בדקו בלאי הסעות גם אם הלוחית הזו פרטית.",
+            )
         )
     recalls = next((d for d in datasets if d.dataset == "hagbalat_recall"), None)
     if recalls and recalls.records:
         flags.append(
-            {
-                "level": "alert",
-                "title": "קריאת תיקון פתוחה",
-                "detail": f"{len(recalls.records)} רשומות לפי לוחית.",
-            }
+            _flag(
+                "alert",
+                "קריאת תיקון פתוחה",
+                f"{len(recalls.records)} רשומות לפי לוחית.",
+                "ודאו שהקריאה טופלה במוסך מורשה לפני חתימה.",
+            )
         )
     ownership = next((d for d in datasets if d.dataset == "ownership"), None)
     if ownership and len(ownership.records) >= 3:
         flags.append(
-            {
-                "level": "warn",
-                "title": "ריבוי העברות בעלות",
-                "detail": f"{len(ownership.records)} רשומות במאגר הבעלות — שאלו למה הרכב עובר ידיים.",
-            }
+            _flag(
+                "warn",
+                "ריבוי העברות בעלות",
+                f"{len(ownership.records)} רשומות במאגר הבעלות — שאלו למה הרכב עובר ידיים.",
+            )
         )
     mileage = next((d for d in datasets if d.dataset == "mileage"), None)
     if mileage and mileage.records:
@@ -127,11 +143,11 @@ def _flags_il(vehicle: dict[str, Any] | None, extra: dict[str, Any], datasets: l
             blob = " ".join(str(v) for v in row.values()).lower()
             if any(k in blob for k in ("פגום", "שלדה", "תאונה", "שינוי מבנה")):
                 flags.append(
-                    {
-                        "level": "alert",
-                        "title": "שינוי מבנה / סימון חריג",
-                        "detail": "יש רשומה במאגר שינוי מבנה — בדוק שמאות.",
-                    }
+                    _flag(
+                        "alert",
+                        "שינוי מבנה / סימון חריג",
+                        "יש רשומה במאגר שינוי מבנה — בדוק שמאות.",
+                    )
                 )
                 break
     return flags

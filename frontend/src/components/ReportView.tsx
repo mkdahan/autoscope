@@ -1,6 +1,7 @@
 import { useState } from "react";
 import { BuyerField, VehicleReport } from "../api";
 import { LABELS } from "../labels";
+import { ActionText } from "./ActionText";
 import { HoverTip } from "./HoverTip";
 
 function val(v: string | null | undefined, found: boolean) {
@@ -13,7 +14,7 @@ function Spec({ field }: { field: BuyerField }) {
     <HoverTip missing={!field.found} guide={field.guide}>
       <div className={`kv ${field.found ? "" : "is-missing"}`}>
         <span>{LABELS[field.key] || field.label}</span>
-        <strong>{val(field.value, field.found)}</strong>
+        <strong className={!field.found ? "hl-action" : undefined}>{val(field.value, field.found)}</strong>
       </div>
     </HoverTip>
   );
@@ -39,7 +40,7 @@ export function ReportView({ report }: { report: VehicleReport }) {
             {report.flags.map((f) => (
               <div key={f.title} className={`flag ${f.level}`}>
                 <b>{f.title}</b>
-                {f.detail}
+                <ActionText text={f.detail} action={f.action} />
               </div>
             ))}
           </div>
@@ -128,7 +129,9 @@ export function ReportView({ report }: { report: VehicleReport }) {
         <h3 style={{ marginTop: 22 }}>מה אי אפשר לדעת מכאן</h3>
         <ul className="limitations">
           {report.limitations.map((l) => (
-            <li key={l}>{l}</li>
+            <li key={l}>
+              <ActionText text={l} />
+            </li>
           ))}
         </ul>
       </div>
