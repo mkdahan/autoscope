@@ -87,6 +87,7 @@ export type VehicleImage = {
 };
 export type BuyerSummary = {
   headline: string;
+  blurb?: string;
   found: string[];
   missing: string[];
   risk_score: number;
@@ -96,6 +97,11 @@ export type BuyerSummary = {
   forum_url?: string | null;
   forum_name: string;
   ideas: string[];
+  price_story?: string;
+  insurance_story?: string;
+  yad2_url?: string | null;
+  mot_price_url?: string | null;
+  insurance_url?: string | null;
 };
 
 export type LlmSettings = {

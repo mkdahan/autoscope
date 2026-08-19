@@ -100,6 +100,7 @@ class VehicleImage(BaseModel):
 
 class BuyerSummary(BaseModel):
     headline: str
+    blurb: str = ""
     found: list[str] = Field(default_factory=list)
     missing: list[str] = Field(default_factory=list)
     risk_score: int = 0
@@ -109,6 +110,27 @@ class BuyerSummary(BaseModel):
     forum_url: str | None = None
     forum_name: str = "קארספורום"
     ideas: list[str] = Field(default_factory=list)
+    price_story: str = ""
+    insurance_story: str = ""
+    yad2_url: str | None = None
+    mot_price_url: str | None = None
+    insurance_url: str | None = None
+
+
+class MarketEstimate(BaseModel):
+    importer_new: int | None = None
+    used_low: int | None = None
+    used_high: int | None = None
+    license_fee: int | None = None
+    hova_low: int | None = None
+    hova_high: int | None = None
+    makif_low: int | None = None
+    makif_high: int | None = None
+    price_story: str = ""
+    insurance_story: str = ""
+    yad2_url: str | None = None
+    mot_price_url: str | None = None
+    insurance_url: str | None = None
 
 
 class VehicleReport(BaseModel):

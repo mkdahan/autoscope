@@ -19,8 +19,9 @@ export function BuyerSummaryCard(props: { summary: Summary; image?: VehicleImage
           />
         )}
         <div>
-          <p className="eyebrow">תקציר לקונה — מיד אחרי החיפוש</p>
+          <p className="eyebrow">תקציר קנייתי — הרכב שחיפשתם</p>
           <h3>{s.headline}</h3>
+          {s.blurb && <p className="buyer-blurb">{s.blurb}</p>}
           <div className="risk-row">
             <div className={`risk-chip score-${s.risk_score >= 65 ? "hi" : s.risk_score >= 40 ? "mid" : "lo"}`}>
               ציון סיכון {s.risk_score}/100
@@ -34,6 +35,44 @@ export function BuyerSummaryCard(props: { summary: Summary; image?: VehicleImage
           </div>
         </div>
       </div>
+      {(s.price_story || s.insurance_story) && (
+        <div className="found-missing money-box">
+          {s.price_story && (
+            <div>
+              <h4>מחיר — לוי יצחק לא, אבל כן מצאנו</h4>
+              <p className="buyer-blurb">{s.price_story}</p>
+              <div className="row">
+                {s.mot_price_url && (
+                  <a className="ghost" href={s.mot_price_url} target="_blank" rel="noreferrer" style={{ textDecoration: "none" }}>
+                    מחירון העם
+                  </a>
+                )}
+                {s.yad2_url && (
+                  <a className="ghost" href={s.yad2_url} target="_blank" rel="noreferrer" style={{ textDecoration: "none" }}>
+                    חיפוש יד2 לדגם
+                  </a>
+                )}
+              </div>
+            </div>
+          )}
+          {s.insurance_story && (
+            <div>
+              <h4>ביטוח — שיערוך גס, לא הצעה</h4>
+              <p className="buyer-blurb">{s.insurance_story}</p>
+              <div className="row">
+                {s.insurance_url && (
+                  <a className="ghost" href={s.insurance_url} target="_blank" rel="noreferrer" style={{ textDecoration: "none" }}>
+                    השוואה בוובי
+                  </a>
+                )}
+                <a className="ghost" href="https://10b.co.il/compulsory/" target="_blank" rel="noreferrer" style={{ textDecoration: "none" }}>
+                  10 ביטוח
+                </a>
+              </div>
+            </div>
+          )}
+        </div>
+      )}
       <div className="found-missing">
         <div>
           <h4>מה מצאנו וחשוב לדעת</h4>

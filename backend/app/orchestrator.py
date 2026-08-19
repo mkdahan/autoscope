@@ -16,6 +16,7 @@ from .aggregators.media import fetch_vehicle_image
 from .aggregators.usa import lookup_usa
 from .config import APP_VERSION, HTTP_TIMEOUT, USER_AGENT
 from .knowledge.buyer import build_buyer_fields, build_buyer_summary
+from .knowledge.market import estimate_market
 from .llm.prompt import build_prompt
 from .models import DatasetHit, LookupRequest, SimilarCar, SourceLink, VehicleImage, VehicleReport
 from .normalize import detect_query, format_il_plate
@@ -139,9 +140,9 @@ def _flags_il(vehicle: dict[str, Any] | None, extra: dict[str, Any], datasets: l
 def _limitations(country: str) -> list[str]:
     common = [
         "אין מאגר תאונות ציבורי לפי לוחית רישוי בישראל (הלמ״ס/משטרה מפרסמים סטטיסטיקה מצרפית בלבד).",
-        "אין API ציבורי למחירון לוי יצחק — רק האפליקציה הרשמית, או שיתוף B2B מסחרי.",
-        "יד2, Carzone, משומשת, Carwiz ו-check-car הם אתרים מסחריים בלי API פתוח; אוטוסקופ נותן קישור ישיר ולא גורד אותם.",
-        "סטטוס גניבה, שעבוד בנק, וביטוח אינם במאגרי data.gov.il. שעבוד: רשם המשכונות / העברת בעלות בממשל זמין.",
+        "אין API ציבורי למחירון לוי יצחק ואין מחירון ברשות הדואר. חלופות פתוחות: מחירון יבואן (data.gov.il), מחירון העם של משרד התחבורה, ושיערוך פחת גס — לא מחליפים את לוי.",
+        "יד2 / Carzone / משומשת / Carwiz בלי API פתוח; אוטוסקופ נותן קישור חיפוש ולא גורד מודעות.",
+        "אין פרמיית ביטוח לפי לוחית במאגרי הממשלה. יש שיערוך לפי ממוצע ארצי (כנסת 2023) + מאפייני הרכב — לא הצעת מחיר. שעבוד: רשם המשכונות / העברת בעלות.",
         "אין מאגר ציים של אלבר/שלמה/הרץ לפי לוחית. יש רק סוג בעלות במשרד התחבורה: פרטי / החכר / השכרה / סוחר — בלי שם החברה.",
         "מונית לשעבר: המאגר הציבורי מכיל מוניות פעילות בלבד. אחרי המרה לפרטי הלוחית יוצאת משם; נשאר לחפש בהיסטוריית בעלות ובדוחות מסחריים.",
         "משכון: רשם המשכונות (לרוב לפי ת.ז. של המוכר, אגרה). עיקול/שעבוד במשרד הרישוי מתגלים בהעברת בעלות. אין מאגר כינוס אחוד לפי לוחית — מודעות בלוח כונס ביד2 / konesy2.",
@@ -230,6 +231,7 @@ async def run_lookup(req: LookupRequest) -> VehicleReport:
             )
         sources[0:0] = editorial_links(vehicle)
     extra["magazine"] = magazine.model_dump() if magazine else None
+    extra["market"] = estimate_market(vehicle, datasets, extra).model_dump()
     fields = build_buyer_fields(vehicle, datasets, extra)
     summary = build_buyer_summary(
         vehicle=vehicle,
@@ -239,6 +241,7 @@ async def run_lookup(req: LookupRequest) -> VehicleReport:
         forum_url=forum_search_url(vehicle) if vehicle else None,
         fields=fields,
     )
+    extra["buyer_blurb"] = summary.blurb
     prompt = build_prompt(
         query=req.query,
         normalized=normalized,

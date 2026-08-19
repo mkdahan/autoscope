@@ -62,7 +62,7 @@ def il_marketplace_links(plate: str, vehicle: dict[str, Any] | None) -> list[Sou
             name="יד2 — חיפוש שוק",
             category="market",
             url=f"https://www.yad2.co.il/vehicles/cars?info={q}",
-            notes="אין API רשמי לפי לוחית. החיפוש הוא לפי יצרן/דגם/שנה.",
+            notes="אין API רשמי. חיפוש לפי יצרן/דגם/שנה בלבד — לא לפי לוחית, ולא גרידה.",
             status="deeplink",
         ),
         SourceLink(
@@ -102,7 +102,7 @@ def il_marketplace_links(plate: str, vehicle: dict[str, Any] | None) -> list[Sou
             category="valuation",
             url="https://carlistprice.mot.gov.il/",
             official=True,
-            notes="חלופה ממשלתית חינמית: מחיר משוקלל לפי דיווחי העברת בעלות. אין API ציבורי יציב, אבל זה טבלאי-של-המדינה.",
+            notes="חלופה ממשלתית חינמית: מחיר משוקלל לפי דיווחי מכירה וולונטריים. אין API ציבורי יציב — פותחים באתר.",
             status="deeplink",
         ),
         SourceLink(
@@ -113,6 +113,30 @@ def il_marketplace_links(plate: str, vehicle: dict[str, Any] | None) -> list[Sou
             official=True,
             notes="מחיר מחירון כשהרכב היה חדש, לפי יבואן. לא מחיר יד-שנייה.",
             status="live",
+        ),
+        SourceLink(
+            id="wobi",
+            name="וובי — השוואת ביטוח רכב",
+            category="insurance",
+            url="https://www.wobi.co.il/",
+            notes="אין API ציבורי לפרמיה לפי לוחית. כאן משווים הצעות אמיתיות לפי נהג+רכב.",
+            status="deeplink",
+        ),
+        SourceLink(
+            id="tenb",
+            name="10 ביטוח — השוואת חובה",
+            category="insurance",
+            url="https://10b.co.il/compulsory/",
+            status="deeplink",
+        ),
+        SourceLink(
+            id="tax_use_car",
+            name="רשות המסים — שווי שימוש לרכב צמוד",
+            category="valuation",
+            url="https://www.misim.gov.il/mm_usecar10/UseCarScreen.aspx",
+            official=True,
+            notes="2.48% ממחיר המחירון כחדש לחודש — זה מס, לא מחיר יד-שנייה. רשות הדואר לא מפרסמת מחירון רכב.",
+            status="deeplink",
         ),
         SourceLink(
             id="cardna",

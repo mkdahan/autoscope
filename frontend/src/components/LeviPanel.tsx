@@ -12,7 +12,8 @@ export function LeviPanel(props: {
         ללוי יצחק <b>אין מסד טבלה ציבורי</b> ואין API. האפליקציה שלהם חוסמת הטמעה (iframe),
         ושאיבה מ־sandbox תהיה גרידה של מוצר קנייני. הדרך החוקית: לפתוח את האפליקציה הרשמית,
         להעתיק את המחיר, ולהדביק כאן — ואז זה נכנס לפרומפט. חלופות טבלאיות אמיתיות:
-        מחירון היבואן ב־data.gov.il, ומחירון העם של משרד התחבורה.
+        מחירון היבואן ב־data.gov.il (נשלף אוטומטית), שיערוך פחת גס, מחירון העם של משרד התחבורה,
+        וחיפוש יד2 לדגם. רשות הדואר לא מפרסמת מחירון רכב.
       </p>
       <div className="row" style={{ margin: "10px 0" }}>
         <a className="ghost" href="https://play.google.com/store/apps/details?id=com.levinew.app" target="_blank" rel="noreferrer" style={{ textDecoration: "none" }}>
