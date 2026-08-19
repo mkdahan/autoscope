@@ -5,9 +5,44 @@
 
 $ErrorActionPreference = "Stop"
 [Net.ServicePointManager]::SecurityProtocol = [Net.SecurityProtocolType]::Tls12
+
+function Initialize-ConsoleHebrew {
+  # Windows Terminal handles UTF-8 + RTL. Classic conhost with code page 65001
+  # prints Hebrew reversed; cmd.exe may also treat a Hebrew letter as a command.
+  if ($env:WT_SESSION) {
+    $utf8 = New-Object System.Text.UTF8Encoding $false
+    [Console]::OutputEncoding = $utf8
+    [Console]::InputEncoding = $utf8
+    $script:OutputEncoding = $utf8
+    return
+  }
+  try {
+    cmd /c "chcp 1255 >nul"
+    $heb = [System.Text.Encoding]::GetEncoding(1255)
+    [Console]::OutputEncoding = $heb
+    [Console]::InputEncoding = $heb
+    $script:OutputEncoding = $heb
+  } catch {
+    [Console]::OutputEncoding = [System.Text.Encoding]::UTF8
+  }
+}
+
+# Prefer Windows Terminal so Hebrew is not mirrored. Skip if already inside it.
+if (-not $env:WT_SESSION -and -not $env:AUTOSCOPE_SKIP_WT) {
+  $wtCmd = Get-Command wt.exe -ErrorAction SilentlyContinue
+  if ($wtCmd) {
+    $extra = @()
+    if ($ApiOnly) { $extra += "-ApiOnly" }
+    if ($WebOnly) { $extra += "-WebOnly" }
+    $arg = "-d `"$PSScriptRoot`" -- powershell.exe -NoProfile -ExecutionPolicy Bypass -File `"$PSCommandPath`""
+    if ($extra.Count) { $arg += " " + ($extra -join " ") }
+    Start-Process -FilePath $wtCmd.Source -ArgumentList $arg
+    exit 0
+  }
+}
+
 try {
-  [Console]::OutputEncoding = [System.Text.Encoding]::UTF8
-  $OutputEncoding = [System.Text.Encoding]::UTF8
+  Initialize-ConsoleHebrew
 } catch { }
 
 $Root = Split-Path -Parent $MyInvocation.MyCommand.Path

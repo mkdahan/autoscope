@@ -8,9 +8,23 @@ export function UpdateBar(props: { session: SessionState; hasReport: boolean }) 
   const [msg, setMsg] = useState("");
 
   useEffect(() => {
-    fetchVersion()
-      .then(setInfo)
-      .catch(() => undefined);
+    let cancelled = false;
+    let attempts = 0;
+    function tick() {
+      fetchVersion()
+        .then((v) => {
+          if (!cancelled) setInfo(v);
+        })
+        .catch(() => {
+          if (cancelled) return;
+          attempts += 1;
+          window.setTimeout(tick, attempts < 8 ? 1500 : 8000);
+        });
+    }
+    tick();
+    return () => {
+      cancelled = true;
+    };
   }, []);
 
   async function update() {

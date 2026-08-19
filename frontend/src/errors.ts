@@ -88,6 +88,25 @@ export async function parseHttpError(response: Response, where: string): Promise
     if (!payload.repairPrompt) payload.repairPrompt = fallbackRepairPrompt(payload);
     return payload;
   }
+  const proxyDown =
+    !text.trim() ||
+    /^internal server error$/i.test(text.trim()) ||
+    /econnrefused|proxy error/i.test(text);
+  if (proxyDown && response.status >= 500) {
+    const fallback = {
+      title: "ה-API לא רץ (פורט 8787)",
+      message:
+        "Vite ב-5173 חי, אבל FastAPI ב-127.0.0.1:8787 כבוי או קרס. הריצו run-autoscope.bat, או בתיקיית backend: python -m uvicorn app.main:app --reload --port 8787",
+      where,
+      statusCode: response.status,
+      raw: (text || response.statusText).slice(0, 1500),
+    };
+    return {
+      ...fallback,
+      developerEmail: DEVELOPER_EMAIL,
+      repairPrompt: fallbackRepairPrompt(fallback),
+    };
+  }
   const fallback = {
     title: `שגיאת שרת (${response.status})`,
     message: text.slice(0, 400) || response.statusText || "אין פירוט מהשרת",
