@@ -152,6 +152,23 @@ function Test-Port([int]$Port) {
   }
 }
 
+function Test-ApiHealthy {
+  try {
+    $r = Invoke-WebRequest -Uri "http://127.0.0.1:8787/api/health" -UseBasicParsing -TimeoutSec 2
+    return ($r.StatusCode -eq 200 -and $r.Content -match '"status"\s*:\s*"ok"')
+  } catch {
+    return $false
+  }
+}
+
+function Wait-Until([scriptblock]$Probe, [int]$Tries = 50, [int]$DelayMs = 400) {
+  foreach ($i in 1..$Tries) {
+    if (& $Probe) { return $true }
+    Start-Sleep -Milliseconds $DelayMs
+  }
+  return $false
+}
+
 function Fail-WithHelp {
   param([string]$Message, [System.Management.Automation.ErrorRecord]$Err)
   $detail = if ($Err) { $Err.ToString() + "`n" + $Err.ScriptStackTrace } else { "" }
@@ -421,15 +438,54 @@ function Ensure-Frontend {
   }
 }
 
+function Start-ApiServer([string]$VenvPython) {
+  if (Test-ApiHealthy) {
+    Write-Host (L "שרת ה-API כבר בריא על פורט 8787" "API already healthy on port 8787")
+    return
+  }
+  if (Test-Port 8787) {
+    Write-Host (L "פורט 8787 תפוס אבל /api/health לא עונה — ממתין רגע..." "Port 8787 is taken but /api/health is down — waiting...") -ForegroundColor Yellow
+    if (Wait-Until { Test-ApiHealthy } -Tries 8 -DelayMs 500) { return }
+    throw (L "משהו תופס את פורט 8787 בלי להיות אוטוסקופ. סגרו את חלון Autoscope API הישן (או את מי שתופס 8787) והריצו שוב." "Something is using port 8787 that is not Autoscope. Close the old Autoscope API window (or whatever holds 8787) and run again.")
+  }
+
+  Write-Step "מפעיל API" "Starting API"
+  $logDir = Join-Path $env:LOCALAPPDATA "Autoscope\logs"
+  New-Item -ItemType Directory -Path $logDir -Force | Out-Null
+  $log = Join-Path $logDir "api.log"
+  $wrapper = Join-Path $logDir "start-api.cmd"
+  $wrapperText = @"
+@echo off
+title Autoscope API
+cd /d "$Backend"
+set "WATCHFILES_FORCE_POLLING=1"
+set "PYTHONUNBUFFERED=1"
+:retry
+echo [%date% %time%] starting uvicorn>> "$log"
+"$VenvPython" -m uvicorn app.main:app --host 127.0.0.1 --port 8787 --reload --reload-dir app >> "$log" 2>&1
+echo [%date% %time%] uvicorn exited %ERRORLEVEL% — restarting in 2s>> "$log"
+timeout /t 2 /nobreak >nul
+goto retry
+"@
+  Set-Content -Path $wrapper -Value $wrapperText -Encoding ASCII
+  Start-Process -FilePath "cmd.exe" -ArgumentList "/k", "`"$wrapper`"" | Out-Null
+
+  Write-Host (L "מחכה ש-http://127.0.0.1:8787/api/health יענה..." "Waiting for http://127.0.0.1:8787/api/health ...")
+  if (Wait-Until { Test-ApiHealthy } -Tries 60 -DelayMs 500) {
+    Write-Host (L "API עלה." "API is up.") -ForegroundColor Green
+    return
+  }
+  $tail = ""
+  if (Test-Path $log) {
+    $tail = ((Get-Content $log -Tail 40) -join "`n")
+  }
+  throw (L "ה-API לא עלה על פורט 8787.`n$tail" "API did not become healthy on port 8787.`n$tail")
+}
+
 function Start-Servers([string]$VenvPython) {
   if (-not $WebOnly) {
-    if (Test-Port 8787) {
-      Write-Host (L "שרת ה-API כבר רץ על פורט 8787" "API server already running on port 8787")
-    } else {
-      Write-Step "מפעיל API" "Starting API"
-      $apiCmd = "title Autoscope API && cd /d `"$Backend`" && `"$VenvPython`" -m uvicorn app.main:app --host 127.0.0.1 --port 8787 --reload"
-      Start-Process -FilePath "cmd.exe" -ArgumentList "/k", $apiCmd | Out-Null
-    }
+    if (-not $VenvPython) { throw (L "חסר Python של הסביבה הווירטואלית." "Virtualenv Python is missing.") }
+    Start-ApiServer $VenvPython
   }
   if (-not $ApiOnly) {
     if (Test-Port 5173) {
@@ -443,14 +499,15 @@ function Start-Servers([string]$VenvPython) {
 }
 
 function Wait-And-Open {
+  if (-not $WebOnly) {
+    Write-Step "מוודא שה-API חי" "Confirming the API is healthy"
+    if (-not (Wait-Until { Test-ApiHealthy } -Tries 20 -DelayMs 400)) {
+      throw (L "הממשק לא ייפתח בלי API ב-8787. הריצו שוב את run-autoscope.bat ואל תסגרו את חלון Autoscope API." "Will not open the UI without API on 8787. Run run-autoscope.bat again and leave the Autoscope API window open.")
+    }
+  }
   if ($ApiOnly) { return }
   Write-Step "מחכה שהממשק יהיה מוכן" "Waiting for the UI to be ready"
-  $ok = $false
-  foreach ($i in 1..40) {
-    if (Test-Port 5173) { $ok = $true; break }
-    Start-Sleep -Milliseconds 500
-  }
-  if (-not $ok) {
+  if (-not (Wait-Until { Test-Port 5173 } -Tries 50 -DelayMs 400)) {
     Write-Host (L "הממשק עדיין עולה. פתחו ידנית http://localhost:5173" "UI is still starting. Open http://localhost:5173 manually") -ForegroundColor Yellow
   }
   Start-Process "http://localhost:5173"
@@ -481,6 +538,7 @@ try {
   Write-Host ""
   Write-Host "$(L 'האפליקציה נפתחה בדפדפן:' 'App opened in the browser:') http://localhost:5173" -ForegroundColor Green
   Write-Host "API: http://127.0.0.1:8787/api/health"
+  Write-Host (L "אל תסגרו את חלון Autoscope API — בלי 8787 החיפוש ייכשל." "Do not close the Autoscope API window — search fails without 8787.")
   Write-Host (L "כדי לעצור — סגרו את החלונות Autoscope API ו-Autoscope UI." "To stop — close the Autoscope API and Autoscope UI windows.")
   Write-Host "$(L 'אם משהו נשבר:' 'If something breaks:') $DeveloperEmail"
   if ($env:AUTOSCOPE_PAUSE -eq "1") {

@@ -116,15 +116,35 @@ export type LlmSettings = {
   base_url: string;
 };
 
-async function apiJson<T>(url: string, init?: RequestInit): Promise<T> {
-  try {
-    const r = await fetch(url, init);
-    if (!r.ok) throw new AppErrorException(await parseHttpError(r, url));
-    return (await r.json()) as T;
-  } catch (err) {
-    if (err instanceof AppErrorException) throw err;
-    throw new AppErrorException(fromUnknown(err, url));
+function isApiDown(err: unknown): boolean {
+  if (!(err instanceof AppErrorException)) {
+    return err instanceof TypeError || /failed to fetch|econnrefused/i.test(String(err));
   }
+  const e = err.appError;
+  return (
+    e.statusCode === 503 ||
+    /8787|ה-API לא רץ|API לא רץ|econnrefused/i.test(`${e.title} ${e.message} ${e.raw || ""}`)
+  );
+}
+
+async function apiJson<T>(url: string, init?: RequestInit): Promise<T> {
+  const tries = /\/api\/(lookup|health|version)/.test(url) ? 5 : 1;
+  let last: unknown;
+  for (let i = 0; i < tries; i++) {
+    try {
+      const r = await fetch(url, init);
+      if (!r.ok) throw new AppErrorException(await parseHttpError(r, url));
+      return (await r.json()) as T;
+    } catch (err) {
+      last = err instanceof AppErrorException ? err : new AppErrorException(fromUnknown(err, url));
+      if (i < tries - 1 && isApiDown(last)) {
+        await new Promise((ok) => setTimeout(ok, 700 * (i + 1)));
+        continue;
+      }
+      throw last;
+    }
+  }
+  throw last;
 }
 
 export async function lookupVehicle(body: {

@@ -15,3 +15,6 @@ _cdx.json
 *.egg-info/
 .env
 .DS_Store
+
+# Local CRM / dealer phones — never publish
+/private/
